@@ -62,10 +62,14 @@ function ask({ title, text = '', fields = [], ok = 'OK', danger = false }) {
     const inputs = {};
     for (const f of fields) {
       const label = el('label', f.type === 'checkbox' ? 'check' : '');
-      const input = el('input');
-      input.type = f.type || 'text';
+      let input;
+      if (f.type === 'select') {
+        input = el('select');
+        for (const o of f.options || []) { const opt = el('option', '', o.label); opt.value = o.value; input.append(opt); }
+        input.value = f.value;
+      } else { input = el('input'); input.type = f.type || 'text'; }
       if (f.type === 'checkbox') input.checked = !!f.value;
-      else if (f.value !== undefined) input.value = f.value;
+      else if (f.value !== undefined && f.type !== 'select') input.value = f.value;
       if (f.min !== undefined) input.min = f.min;
       if (f.max !== undefined) input.max = f.max;
       if (f.placeholder) input.placeholder = f.placeholder;
@@ -330,7 +334,21 @@ function botCard(b, s) {
   const btn = (text, cls2, fn) => { const x = el('button', cls2 || 'ghost sm', text); x.type = 'button'; x.onclick = fn; actions.append(x); return x; };
   btn('Inventory', 'sm', () => { invBot = b.name; invSel.clear(); sigs.inv = null; goto('inventory'); if (state) renderInventory(state); }).disabled = false;
   const online = !!b.pos;
-  btn('AFK', 'ghost sm', () => act('bot_profile', { name: b.name, profile: 'afk' }, `${botLabel(b)}: AFK started`)).disabled = !online;
+  btn(b.profile === 'afk' ? 'AFK…' : 'AFK', 'ghost sm', async () => {
+    const r = await ask({
+      title: 'AFK mode', ok: 'Start',
+      text: 'The bot stays online and walks a little so it is not kicked for idling. Every time it walks a random number of blocks (1 to 5) forward and then the same number back, so it ends where it started.',
+      fields: [
+        { key: 'every', label: 'Move every', type: 'number', value: 1, min: 1, max: 999 },
+        { key: 'unit', label: 'Unit', type: 'select', value: 'minute', options: [{ value: 'second', label: 'seconds' }, { value: 'minute', label: 'minutes' }, { value: 'hour', label: 'hours' }] },
+      ],
+    });
+    if (!r) return;
+    const n = Math.floor(Number(r.every));
+    const seconds = n * ({ second: 1, minute: 60, hour: 3600 }[r.unit] || 60);
+    if (!Number.isFinite(seconds) || n < 1 || seconds > 86400) return toast('Enter a time between 1 second and 24 hours', true);
+    act('bot_profile', { name: b.name, profile: 'afk', options: { moveEverySeconds: seconds } }, `${botLabel(b)}: AFK started (moves every ${n} ${r.unit}${n === 1 ? '' : 's'})`);
+  }).disabled = !online;
   btn(b.profile === 'fishing' ? 'Fishing…' : 'Fish', 'ghost sm', () => {
     const options = { threshold: Math.max(1, Math.min(64, Number($('fishThreshold').value) || 20)), useMending: $('fishMending').checked, deposit: $('fishDeposit').checked };
     act('bot_profile', { name: b.name, profile: 'fishing', options }, `${botLabel(b)}: fishing started`);

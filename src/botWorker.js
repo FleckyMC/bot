@@ -612,6 +612,31 @@ class BotWorker {
 
   // ------------------------------------------------------------ Aufgabenprofile
 
+  /**
+   * AFK movement: walks `steps` blocks forward in the facing direction and then exactly as many back,
+   * so the bot ends up where it started. Stops early when something blocks the way.
+   */
+  async afkWalk(token, steps) {
+    const bot = this.bot;
+    const start = bot.entity.position.clone();
+    const dist = () => bot.entity.position.distanceTo(start);
+    const run = async (control, done, maxMs) => {
+      const until = Date.now() + maxMs;
+      bot.setControlState(control, true);
+      try {
+        while (this.alive(token) && Date.now() < until && !done()) await sleep(40);
+      } finally {
+        try { bot.setControlState(control, false); } catch { /* bot may be gone */ }
+      }
+    };
+    await run('forward', () => dist() >= steps - 0.15, steps * 700 + 1500);
+    if (!this.alive(token)) return 0;
+    const walked = dist();
+    await sleep(250);
+    if (walked > 0.2) await run('back', () => dist() <= 0.3, steps * 800 + 2000);
+    return Math.round(walked);
+  }
+
   startProfile(profile, options = {}) {
     if (!this.bot || !this.spawned) throw new Error(`${this.name} is not ready`);
     if (!['afk', 'fishing', 'trading'].includes(profile)) throw new Error('Unknown task profile');
@@ -625,10 +650,24 @@ class BotWorker {
       await prev.catch(() => {});
       if (token.cancelled || !this.alive(token)) return;
       if (profile === 'afk') {
-        this.setStatus('idle', 'AFK / presence active');
+        const every = Math.round(Number(options.moveEverySeconds) || 0);
+        const intervalMs = every >= 1 ? Math.min(every, 86400) * 1000 : 0; // 0 = presence only, no walking
+        const label = (s) => (s % 3600 === 0 ? `${s / 3600} h` : s % 60 === 0 ? `${s / 60} min` : `${s} s`);
+        this.setStatus('idle', intervalMs ? `AFK · moves every ${label(intervalMs / 1000)}` : 'AFK / presence active');
+        let nextMove = Date.now() + intervalMs;
         // Keep controls released and periodically verify that the connection is alive.
         let lastLook = Date.now();
         while (this.alive(token)) {
+          if (intervalMs && Date.now() >= nextMove) {
+            const steps = 1 + Math.floor(Math.random() * 5); // 1 to 5 blocks forward, the same number back
+            try {
+              const walked = await this.afkWalk(token, steps);
+              if (this.alive(token)) this.setStatus('idle', `AFK · moved ${walked} forward and back · every ${label(intervalMs / 1000)}`);
+            } catch (e) { this.m.log(this.name, `AFK move failed: ${e.message}`, 'warn'); }
+            nextMove = Date.now() + intervalMs;
+            lastLook = Date.now();
+            continue;
+          }
           // Keine künstliche Flugsteuerung: Mineflayer/Serverphysik hält den Bot am Boden.
           // Gelegentlich den Blick leicht bewegen, ohne Bewegungstasten zu drücken.
           if (Date.now() - lastLook >= 15000) {
