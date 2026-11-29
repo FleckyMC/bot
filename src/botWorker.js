@@ -179,6 +179,8 @@ class BotWorker {
       m.log(this.name, `Kicked: ${String(text).slice(0, 300)}`, 'warn');
     });
 
+    this.setupResourcePack(bot);
+
     bot.on('error', (e) => {
       const msg = e && e.message ? e.message : String(e);
       this.lastError = msg;
@@ -209,6 +211,21 @@ class BotWorker {
       const delay = Math.round(base * (0.8 + Math.random() * 0.4)) + Math.floor(Math.random() * 3000);
       this.setStatus('reconnecting', `Retrying in ${Math.round(delay / 1000)}s (attempt ${this.attempts}/${max})`);
       this.reconnectTimer = setTimeout(() => this.connect(), delay);
+    });
+  }
+
+  /**
+   * Servers that require their resource pack wait for an answer and kick or hold the player without one.
+   * Mineflayer answers on its own only while the server is still configuring the connection; a pack sent
+   * after joining stays unanswered. The bot downloads nothing, it only reports "accepted / loaded".
+   */
+  setupResourcePack(bot) {
+    bot.on('resourcePack', () => {
+      // Mineflayer stores the pack id/hash only after emitting the event, so answer a moment later.
+      setTimeout(() => {
+        if (this.bot !== bot || !bot._client || bot._client.state !== 'play') return;
+        try { bot.acceptResourcePack(); this.m.log(this.name, 'Server resource pack accepted', 'info'); } catch { /* nothing to answer */ }
+      }, 150);
     });
   }
 

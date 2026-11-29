@@ -58,3 +58,22 @@ test('afk walk: cancelling the task releases the keys immediately', async (t) =>
   assert.equal(bot.held.forward, false);
   assert.equal(bot.held.back, false);
 });
+
+test('resource pack sent after joining is answered (Mineflayer only answers during configuration)', async () => {
+  const m = { log() {}, touch() {}, accountNames: {}, settings: {} };
+  const w = new BotWorker(m, 'TestBot');
+  const bot = new EventEmitter();
+  let accepted = 0;
+  bot._client = { state: 'play' };
+  bot.acceptResourcePack = () => { accepted++; };
+  w.bot = bot;
+  w.setupResourcePack(bot);
+  bot.emit('resourcePack', 'https://example.net/pack.zip', 'hash');
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(accepted, 1);
+  // during configuration Mineflayer already answers, so the bot must not answer twice
+  bot._client.state = 'configuration';
+  bot.emit('resourcePack', 'https://example.net/pack.zip', 'hash');
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(accepted, 1);
+});
