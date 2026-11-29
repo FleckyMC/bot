@@ -793,11 +793,45 @@ async function copyText(text) {
   } catch { toast('Copy failed. Please select the text and copy it manually.', true); }
 }
 
-// Version picker: suggestions from the server, typing filters the list.
-(async () => {
-  try { const saved = localStorage.getItem('botVersion'); if (saved) $('botVersion').value = saved; } catch { /* optional */ }
-  try {
-    const r = await fetch('/api/versions'); const j = await r.json();
-    if (j.versions) $('versionList').innerHTML = j.versions.map((v) => '<option value="' + v + '"></option>').join('');
-  } catch { /* the list is optional */ }
+// Version picker: styled dropdown, typing filters the list.
+(() => {
+  const input = $('botVersion'), menu = $('versionMenu'), box = $('versionCombo');
+  let versions = ['auto'], active = -1;
+  try { const saved = localStorage.getItem('botVersion'); if (saved) input.value = saved; } catch { /* optional */ }
+  fetch('/api/versions').then((r) => r.json()).then((j) => { if (j.versions) versions = j.versions; }).catch(() => {});
+  const shown = () => [...menu.children];
+  function draw(all) {
+    const q = input.value.trim().toLowerCase();
+    const list = all || !q ? versions : versions.filter((v) => v.toLowerCase().includes(q));
+    menu.innerHTML = '';
+    list.forEach((v) => {
+      const li = document.createElement('li');
+      li.textContent = v === 'auto' ? 'auto (detect from server)' : v;
+      li.dataset.v = v; li.setAttribute('role', 'option');
+      if (v === input.value.trim()) li.classList.add('sel');
+      li.onmousedown = (e) => { e.preventDefault(); pick(v); };
+      menu.appendChild(li);
+    });
+    if (!list.length) { const li = document.createElement('li'); li.className = 'none'; li.textContent = 'No matching version'; menu.appendChild(li); }
+    active = -1; menu.hidden = false; input.setAttribute('aria-expanded', 'true');
+    const sel = menu.querySelector('.sel'); if (sel) sel.scrollIntoView({ block: 'nearest' });
+  }
+  function close() { menu.hidden = true; input.setAttribute('aria-expanded', 'false'); }
+  function pick(v) { input.value = v; close(); }
+  function move(d) {
+    const items = shown().filter((li) => li.dataset.v); if (!items.length) return;
+    active = (active + d + items.length) % items.length;
+    items.forEach((li, k) => li.classList.toggle('active', k === active));
+    items[active].scrollIntoView({ block: 'nearest' });
+  }
+  input.addEventListener('focus', () => draw(true));
+  input.addEventListener('input', () => draw(false));
+  input.addEventListener('blur', close);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (menu.hidden) draw(true); else move(1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
+    else if (e.key === 'Enter' && !menu.hidden) { const a = menu.querySelector('.active'); if (a) { e.preventDefault(); pick(a.dataset.v); } }
+    else if (e.key === 'Escape') close();
+  });
+  box.querySelector('.combo-arrow').onmousedown = (e) => { e.preventDefault(); if (menu.hidden) { input.focus(); draw(true); } else close(); };
 })();

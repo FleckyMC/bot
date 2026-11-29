@@ -62,7 +62,7 @@
     <div class="panel">
       <div class="form-grid three">
         <label>Server address<input id="host" placeholder="example.net" autocomplete="off" spellcheck="false"></label>
-        <label>Minecraft version<input id="botVersion" list="versionList" placeholder="auto" autocomplete="off" spellcheck="false"><datalist id="versionList"><option value="auto"></option></datalist></label>
+        <label>Minecraft version<div class="combo" id="versionCombo"><input id="botVersion" placeholder="auto" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="versionMenu"><button type="button" class="combo-arrow" tabindex="-1" aria-label="Show versions">▾</button><ul class="combo-menu" id="versionMenu" role="listbox" hidden></ul></div></label>
         <div class="toolbar" style="align-items:flex-end"><button id="btnConnect" class="primary" type="button">Connect selected</button><button id="btnDisconnect" class="danger" type="button">Disconnect selected</button></div>
       </div>
       <div class="toolbar" style="margin-top:14px">

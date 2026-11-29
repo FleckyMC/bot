@@ -259,3 +259,16 @@ table.table td.num{text-align:right;white-space:nowrap}
 .slot.empty.target:hover{border-color:var(--accent);background:var(--accent-soft);transform:none}
 .seg{display:inline-flex;gap:6px;margin-bottom:10px}
 .seg button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:#fff}
+
+/* Version combobox */
+.combo{position:relative}
+.combo input{padding-right:34px}
+.combo-arrow{position:absolute;right:4px;top:4px;height:calc(100% - 8px);width:28px;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:8px;padding:0;font-size:14px}
+.combo-arrow:hover{color:var(--text);background:var(--surface3)}
+.combo-menu{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 6px);margin:0;padding:6px;list-style:none;max-height:240px;overflow-y:auto;background:var(--surface2);border:1px solid var(--line2);border-radius:var(--radius-sm);box-shadow:var(--shadow)}
+.combo-menu li{padding:7px 10px;border-radius:7px;cursor:pointer;color:var(--text);font-size:13.5px;font-weight:450}
+.combo-menu li:hover,.combo-menu li.active{background:var(--accent-soft);color:var(--accent2)}
+.combo-menu li.sel{color:var(--accent2);font-weight:650}
+.combo-menu li.none{color:var(--faint);cursor:default}
+.combo-menu li.none:hover{background:none;color:var(--faint)}
+.combo-menu{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
