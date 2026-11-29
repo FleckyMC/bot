@@ -149,6 +149,21 @@ class BotManager extends EventEmitter {
 
   clearMsa(name) { this.msa.delete(name); }
 
+  // Versions the installed libraries can speak, newest first, "auto" on top.
+  static versionList() {
+    return ['auto', ...[...require('minecraft-protocol').supportedVersions].reverse()];
+  }
+
+  static checkVersion(version) {
+    const v = String(version || 'auto').trim() || 'auto';
+    if (v === 'auto') return v;
+    const list = BotManager.versionList();
+    if (!list.includes(v)) {
+      throw new Error(`Version "${v}" is not supported by the bots (newest supported: ${list[1]}). Choose "auto" or a version from the list.`);
+    }
+    return v;
+  }
+
   setVersion(version) {
     const v = String(version || 'auto').trim();
     // Mineflayer auto-detects the server protocol. Explicit versions are accepted
@@ -318,6 +333,8 @@ class BotManager extends EventEmitter {
     if (restrictInternal && isInternalHost(host)) throw new Error('Please enter the public address of a Minecraft server.');
     const selected = [...new Set((Array.isArray(p.names) ? p.names : []).map(String))];
     if (!selected.length) throw new Error('Select at least one bot to connect.');
+    // Every bot may use its own Minecraft version; empty = the shared default.
+    const version = p.version === undefined || p.version === null || String(p.version).trim() === '' ? null : BotManager.checkVersion(p.version);
     // A regular user only sets the target of their own bots; the shared server stays as the admin set it.
     if (!restrictInternal) { this.connection = { host, port, auth: 'microsoft' }; this.save(); }
     let delay = 0;
@@ -325,14 +342,14 @@ class BotManager extends EventEmitter {
       const w = this.workers.get(name);
       if (!w) continue;
       if (w.bot) continue;
-      w.target = { host, port };
+      w.target = { host, port, version };
       w.wantConnected = true;
       setTimeout(() => {
         if (this.workers.get(name) === w && w.wantConnected) w.connect();
       }, delay);
       delay += 1500;
     }
-    this.log('system', `Connecting ${selected.length} selected bot(s) to ${host}${port ? ':' + port : ''}`, 'info', { bots: selected });
+    this.log('system', `Connecting ${selected.length} selected bot(s) to ${host}${port ? ':' + port : ''}${version ? ' (version ' + version + ')' : ''}`, 'info', { bots: selected });
     this.touch();
   }
 

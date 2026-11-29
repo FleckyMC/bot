@@ -96,6 +96,7 @@ class BotWorker {
     const m = this.m;
     const c = this.target || m.connection;
     this.serverAddress = { host: c.host, port: c.port || 25565 };
+    const version = (this.target && this.target.version) || m.version;
     this.wantConnected = true;
     this.setStatus('connecting', 'Connecting...');
 
@@ -106,7 +107,7 @@ class BotWorker {
         host: c.host,
         port: c.port || 25565,
         username: this.name,
-        ...(m.version && m.version !== 'auto' ? { version: m.version } : {}),
+        ...(version && version !== 'auto' ? { version } : {}),
         auth: 'microsoft',
         authTitle: '00000000402b5328',
         flow: 'sisu',

@@ -388,3 +388,14 @@ test('log: zeigt Minecraft-Namen statt MicrosoftAccountN und merkt sich die betr
   m.log('system', 'Starting sign-in', 'info', { ownerId: 'u1' });
   assert.equal(m.logs.at(-1).ownerId, 'u1');
 });
+
+test('per-bot Minecraft version: list, validation and target', () => {
+  const { BotManager } = require('../src/botManager');
+  const list = BotManager.versionList();
+  assert.equal(list[0], 'auto');
+  assert.ok(list.includes('1.21.11'));
+  assert.equal(BotManager.checkVersion(''), 'auto');
+  assert.equal(BotManager.checkVersion(' 1.21.11 '), '1.21.11');
+  assert.throws(() => BotManager.checkVersion('26.3'), /not supported/);
+  assert.throws(() => BotManager.checkVersion('abc'), /not supported/);
+});

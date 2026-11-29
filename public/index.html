@@ -60,8 +60,9 @@
   <section class="view" id="view-bots" role="tabpanel">
     <div class="page-head"><div><p class="eyebrow">Bots</p><h2>Your bots</h2><p>Select bots, pick a server and connect.</p></div><span class="spacer"></span><button id="btnAddBot2" class="primary" type="button">＋ Add Microsoft account</button></div>
     <div class="panel">
-      <div class="form-grid two">
+      <div class="form-grid three">
         <label>Server address<input id="host" placeholder="example.net" autocomplete="off" spellcheck="false"></label>
+        <label>Minecraft version<input id="botVersion" list="versionList" placeholder="auto" autocomplete="off" spellcheck="false"><datalist id="versionList"><option value="auto"></option></datalist></label>
         <div class="toolbar" style="align-items:flex-end"><button id="btnConnect" class="primary" type="button">Connect selected</button><button id="btnDisconnect" class="danger" type="button">Disconnect selected</button></div>
       </div>
       <div class="toolbar" style="margin-top:14px">

@@ -727,7 +727,9 @@ $('btnConnect').onclick = () => {
   const names = [...picked].filter((n) => state && state.bots.some((b) => b.name === n));
   if (!names.length) return toast('Tick at least one bot first.', true);
   if (!$('host').value.trim()) return toast('Enter a server address first.', true);
-  act('connect_selected', { host: $('host').value, names }, 'Connecting selected bots…');
+  const version = $('botVersion').value.trim() || 'auto';
+  try { localStorage.setItem('botVersion', version); } catch { /* optional */ }
+  act('connect_selected', { host: $('host').value, names, version }, 'Connecting selected bots…');
 };
 $('btnDisconnect').onclick = async () => {
   const names = [...picked].filter((n) => state && state.bots.some((b) => b.name === n));
@@ -790,3 +792,12 @@ async function copyText(text) {
     toast('Copied');
   } catch { toast('Copy failed. Please select the text and copy it manually.', true); }
 }
+
+// Version picker: suggestions from the server, typing filters the list.
+(async () => {
+  try { const saved = localStorage.getItem('botVersion'); if (saved) $('botVersion').value = saved; } catch { /* optional */ }
+  try {
+    const r = await fetch('/api/versions'); const j = await r.json();
+    if (j.versions) $('versionList').innerHTML = j.versions.map((v) => '<option value="' + v + '"></option>').join('');
+  } catch { /* the list is optional */ }
+})();

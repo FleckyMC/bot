@@ -366,6 +366,7 @@ const purchaseRow = (p, staff, byDiscord) => ({
   plan: p.planLabel, days: p.days, method: p.methodLabel, basePrice: p.basePrice, discountPercent: p.discountPercent, total: p.total,
   currency: p.currency || botConfig.get().shop.currency, completedAt: p.completedAt, rating: p.rating || 0, feedback: p.feedback || '',
 });
+app.get('/api/versions', anyUser, (req, res) => res.json({ versions: BotManager.versionList() }));
 app.get('/api/purchases', anyUser, (req, res) => {
   const staff = perms.isStaff(req.actor);
   const all = botData.purchases();
