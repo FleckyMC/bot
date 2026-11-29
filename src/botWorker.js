@@ -149,6 +149,7 @@ class BotWorker {
 
     bot.once('spawn', () => {
       if (this.bot !== bot) return;
+      clearTimeout(this.connectTimer);
       this.spawned = true;
       this.newAccountSignIn = false;
       const wasReconnect = this.attempts > 0;
@@ -180,6 +181,7 @@ class BotWorker {
     });
 
     this.setupResourcePack(bot);
+    this.watchConnection(bot);
 
     bot.on('error', (e) => {
       const msg = e && e.message ? e.message : String(e);
@@ -189,6 +191,7 @@ class BotWorker {
     });
 
     bot.on('end', (reason) => {
+      clearTimeout(this.connectTimer);
       if (this.bot !== bot) return;
       this.bot = null;
       this.spawned = false;
@@ -215,6 +218,28 @@ class BotWorker {
   }
 
   /**
+   * A connection that neither succeeds nor fails would stay on "Connecting" forever without a word in the log.
+   * This logs how far it got (connected, logged in, joined) and gives up after a minute with the stage it got
+   * stuck in, so the normal reconnect starts. Waiting for the user to approve the Microsoft sign-in does not count.
+   */
+  watchConnection(bot) {
+    let stage = 'checking the server and signing in with Microsoft (no connection to the server yet)';
+    bot.once('connect', () => { stage = 'logging in to the server (connected, but the server does not finish the login)'; this.m.log(this.name, 'Connected to the server, logging in…', 'info'); });
+    bot.once('login', () => { stage = 'joining the world (logged in, but the world does not load)'; this.m.log(this.name, 'Logged in, joining the world…', 'info'); });
+    const limit = this.connectTimeoutMs || 60000;
+    const check = () => {
+      if (this.bot !== bot || this.spawned) return;
+      if (this.m.msa && this.m.msa.has(this.name)) { this.connectTimer = setTimeout(check, 15000); return; } // waiting for the user's Microsoft sign-in
+      this.m.log(this.name, `No answer within ${Math.round(limit / 1000)} s while ${stage}. Trying again.`, 'warn');
+      this.lastError = 'connection timeout';
+      try { bot.end('timeout'); } catch { /* already closed */ }
+    };
+    clearTimeout(this.connectTimer);
+    this.connectTimer = setTimeout(check, limit);
+    if (this.connectTimer.unref) this.connectTimer.unref();
+  }
+
+  /**
    * Servers that require their resource pack wait for an answer and kick or hold the player without one.
    * Mineflayer answers on its own only while the server is still configuring the connection; a pack sent
    * after joining stays unanswered. The bot downloads nothing, it only reports "accepted / loaded".
@@ -232,6 +257,7 @@ class BotWorker {
   disconnect() {
     this.wantConnected = false;
     clearTimeout(this.reconnectTimer);
+    clearTimeout(this.connectTimer);
     this.resume = null;
     this.pendingDeathCommand = null;
     this.cancelJob();

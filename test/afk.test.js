@@ -77,3 +77,34 @@ test('resource pack sent after joining is answered (Mineflayer only answers duri
   await new Promise((r) => setTimeout(r, 300));
   assert.equal(accepted, 1);
 });
+
+test('a connection that never finishes is reported with its stage and ended so it can retry', async () => {
+  const logs = [];
+  const m = { log: (n, t, l) => logs.push(t), touch() {}, accountNames: {}, settings: {}, msa: new Map() };
+  const w = new BotWorker(m, 'TestBot');
+  w.connectTimeoutMs = 80;
+  const bot = new EventEmitter();
+  let ended = null;
+  bot.end = (r) => { ended = r; };
+  w.bot = bot;
+  w.watchConnection(bot);
+  bot.emit('connect');
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(ended, 'timeout');
+  assert.ok(logs.some((l) => /logging in/.test(l) && /No answer within/.test(l)), logs.join('|'));
+  assert.equal(w.lastError, 'connection timeout');
+});
+
+test('waiting for the Microsoft sign-in is not treated as a stuck connection', async () => {
+  const m = { log() {}, touch() {}, accountNames: {}, settings: {}, msa: new Map([['TestBot', { code: 'ABC' }]]) };
+  const w = new BotWorker(m, 'TestBot');
+  w.connectTimeoutMs = 60;
+  const bot = new EventEmitter();
+  let ended = false;
+  bot.end = () => { ended = true; };
+  w.bot = bot;
+  w.watchConnection(bot);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(ended, false);
+  clearTimeout(w.connectTimer);
+});
