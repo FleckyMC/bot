@@ -327,6 +327,7 @@ function botCard(b, s) {
   if (b.profile === 'fishing') extra.push(`${b.fishCaught || 0} caught`);
   if (b.profile === 'trading') extra.push(`${b.trades || 0} trades`);
   if (b.sneak) extra.push('sneaking');
+  if (b.autoSell && b.autoSell.enabled) extra.push('auto-selling');
   if (extra.length) card.append(el('div', 'bot-detail', extra.join(' · ')));
   if (b.hasRegion && b.progress != null) { const m = el('div', 'meter'); const i = el('i'); i.style.width = (b.progress * 100).toFixed(0) + '%'; m.append(i); card.append(m); }
 
@@ -367,6 +368,7 @@ function botCard(b, s) {
     if (/^\d+$/.test(target)) options.tradeIndex = Number(target) - 1; else options.outputItem = target;
     act('bot_profile', { name: b.name, profile: 'trading', options }, `${botLabel(b)}: trading started`);
   }).disabled = !online;
+  btn(b.autoSell && b.autoSell.enabled ? 'Auto Sell: on' : 'Auto Sell', b.autoSell && b.autoSell.enabled ? 'primary sm' : 'ghost sm', () => openSellDialog(b));
   btn('Stop task', 'ghost sm', () => act('bot_profile', { name: b.name, profile: 'idle' }, `${botLabel(b)}: task stopped`)).disabled = !online;
   if (s.isAdmin) btn('⚙ Settings', 'ghost sm', () => openBotDialog(b));
   btn('Remove', 'danger sm', async () => {
@@ -835,3 +837,29 @@ async function copyText(text) {
   });
   box.querySelector('.combo-arrow').onmousedown = (e) => { e.preventDefault(); if (menu.hidden) { input.focus(); draw(true); } else close(); };
 })();
+
+// ------------------------------------------------------------ Auto Sell dialog
+
+let sellBot = null;
+function openSellDialog(bot) {
+  sellBot = bot.name;
+  const a = bot.autoSell || { enabled: false, neverSell: [] };
+  $('sellTitle').textContent = 'Auto Sell · ' + botLabel(bot);
+  $('sellOn').checked = !!a.enabled;
+  $('sellList').value = (a.neverSell || []).join('\n');
+  $('sellDialog').showModal();
+}
+$('sellClose').addEventListener('click', () => $('sellDialog').close());
+$('sellForm').addEventListener('submit', (e) => { e.preventDefault(); $('sellSave').click(); });
+$('sellOn').addEventListener('change', () => {
+  if (!sellBot) return;
+  const on = $('sellOn').checked;
+  act('set_bot_autosell', { name: sellBot, autoSell: { enabled: on } }, on ? 'Auto Sell on' : 'Auto Sell off');
+});
+$('sellSave').addEventListener('click', async () => {
+  if (!sellBot) return;
+  const r = await call('set_bot_autosell', { name: sellBot, autoSell: { enabled: $('sellOn').checked, neverSell: $('sellList').value } });
+  if (!r.ok) return;
+  toast('Never-sell list saved');
+  $('sellDialog').close();
+});

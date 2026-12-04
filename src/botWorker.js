@@ -15,7 +15,8 @@ const { installPhysicsFixes } = require('./physicsFix');
 const { getPhysicsPlugin } = require('./tickEndPhysics');
 const { startAutoEat } = require('./autoEat');
 const { extractDeathCause, buildDeathPayload, sendWebhook, publicDeathSettings } = require('./deathNotify');
-const { publicReconnectSettings } = require('./botSettings');
+const { publicReconnectSettings, publicAutoSellSettings } = require('./botSettings');
+const { startAutoSell } = require('./autoSell');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -143,6 +144,11 @@ class BotWorker {
       canRun: () => this.bot === bot && this.spawned && !['repairing', 'depositing'].includes(this.status),
       log: (text, level) => m.log(this.name, text, level),
     });
+    this.autoSell = startAutoSell(bot, {
+      getSettings: () => this.autoSellSettings(),
+      canRun: () => this.bot === bot && this.spawned && !['repairing', 'depositing'].includes(this.status),
+      log: (text, level) => m.log(this.name, text, level),
+    });
     this.setupLifecycle(bot);
     // Sneaken (pro Bot einstellbar): bei jedem Physik-Tick durchsetzen, denn Wegfindung, Tod und
     // Respawn setzen alle Steuerungen (auch Sneaken) zurueck.
@@ -266,6 +272,7 @@ class BotWorker {
     this.bot = null;
     this.spawned = false;
     if (this.autoEat) { this.autoEat.stop(); this.autoEat = null; }
+    if (this.autoSell) { this.autoSell.stop(); this.autoSell = null; }
     if (bot) { try { bot.quit(); } catch { /* egal */ } }
     this.setStatus('offline');
   }
@@ -429,6 +436,13 @@ class BotWorker {
     if (!requests.length) throw new Error('The inventory is already empty');
     // dropFromSlots limits one request to 50 stacks; a full inventory with armor/offhand has up to 41.
     return this.dropFromSlots(requests);
+  }
+
+  // ---------------------------------------------------------------- Auto Sell
+
+  autoSellSettings() {
+    const s = typeof this.m.getBotSettings === 'function' ? this.m.getBotSettings(this.name) : null;
+    return publicAutoSellSettings(s && s.autoSell);
   }
 
   // ---------------------------------------------------------------- Sneaken
@@ -1297,6 +1311,7 @@ class BotWorker {
       death: publicDeathSettings(this.deathSettings()),
       reconnect: publicReconnectSettings(this.reconnectSettings()),
       sneak: this.wantSneak(),
+      autoSell: this.autoSellSettings(),
     };
     if (ready) {
       const p = bot.entity.position;

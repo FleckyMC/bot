@@ -6,7 +6,7 @@ const config = require('./config');
 const planner = require('./planner');
 const { BotWorker } = require('./botWorker');
 const { normalizeDeathSettings, buildDeathPayload, sendWebhook } = require('./deathNotify');
-const { normalizeReconnectSettings } = require('./botSettings');
+const { normalizeReconnectSettings, normalizeAutoSellSettings } = require('./botSettings');
 const net = require('net');
 const { Authflow, Titles } = require('prismarine-auth');
 
@@ -495,6 +495,17 @@ class BotManager extends EventEmitter {
     }, death.webhookUrl);
     await sendWebhook(death.webhookUrl, payload);
     this.log(w.name, 'Test webhook sent', 'info');
+  }
+
+  setBotAutoSell(name, input) {
+    const w = this.workers.get(String(name || ''));
+    if (!w) throw new Error('Unknown bot');
+    const current = this.getBotSettings(w.name);
+    const autoSell = normalizeAutoSellSettings(input, current.autoSell);
+    this.botSettings[w.name] = { ...current, autoSell };
+    this.save();
+    this.log(w.name, `Auto Sell ${autoSell.enabled ? 'enabled' : 'disabled'} (${autoSell.neverSell.length} never-sell entries)`, 'info', { bots: [w.name] });
+    this.touch();
   }
 
   setBotReconnectSettings(name, input) {

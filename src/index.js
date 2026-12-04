@@ -477,6 +477,7 @@ const actions = {
   },
   cancel_signin: (p, user) => manager.cancelSignIn(p && p.name, isAdmin(user) ? null : user.id),
   remove_bot: (p) => manager.removeBot(p && p.name),
+  set_bot_autosell: (p, user) => { if (!owned(p && p.name, user)) throw new Error('This bot does not belong to your account.'); return manager.setBotAutoSell(p.name, p.autoSell); },
   set_bot_sneak: (p) => manager.setBotSneak(p && p.name, p && p.sneak),
   set_bot_death: (p) => manager.setBotDeathSettings(p && p.name, p && p.death),
   set_bot_reconnect: (p) => manager.setBotReconnectSettings(p && p.name, p && p.reconnect),

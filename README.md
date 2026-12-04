@@ -109,3 +109,7 @@ npm test
 - `/` is a public website (pricing, Discord invite, panel preview) that needs neither a login nor a linked Discord account. The panel itself lives at `/panel`; `/discord` redirects to the Discord invite. The price shown is the week price of the Discord shop. The preview images are in `public/site/`.
 - Every regular account has Microsoft account **slots**, each with its own end date (Accounts tab: ＋ add time, ✎ change, ✕ remove, ＋ Add slot). When a slot ends, it disappears together with its Microsoft account and the slots behind it move up. When the last slot ends, the account is locked for 24 h and then deleted unless time is added.
 - Logins are stored (hashed) in `data/sessions.json`, so a restart no longer signs everybody out.
+
+## Auto Sell
+
+Each bot has an **Auto Sell** button (Bots tab). While switched on, the bot sends `/sell`, shift-clicks everything that is not on its *never sell* list into the menu, presses the confirm button (last slot) up to three times and closes the menu again. It repeats this whenever the inventory holds something sellable. Items the server refuses twice are skipped for 10 minutes. Users can change it for their own bots; the list accepts the full id (`minecraft:totem_of_undying`), the short name (`golden_apple`) or a word that is part of the name (`sword`).

@@ -285,6 +285,17 @@
   </form>
 </dialog>
 
+<!-- Auto Sell -->
+<dialog id="sellDialog" aria-labelledby="sellTitle">
+  <form method="dialog" id="sellForm" class="form-grid">
+    <div class="head"><div><p class="eyebrow">Per bot</p><h2 id="sellTitle">Auto Sell</h2></div><span class="spacer"></span><button class="ghost sm" id="sellClose" type="button" aria-label="Close">✕</button></div>
+    <label class="check"><input id="sellOn" type="checkbox"> Auto Sell is on</label>
+    <p class="hint">While on, the bot sends <code>/sell</code>, moves everything that is not on the list below into the sell menu, confirms and closes it. It repeats this whenever there is something to sell. Turning the switch on or off applies immediately.</p>
+    <label>Never sell (one item per line)<textarea id="sellList" rows="8" spellcheck="false" autocomplete="off" placeholder="golden_apple&#10;minecraft:totem_of_undying&#10;pickaxe"></textarea><span class="hint">Use the full id, the short name, or a word that is part of the name (for example <code>sword</code> keeps every sword). Tools the bot needs (pickaxe, fishing rod) are on the list by default.</span></label>
+    <div class="toolbar"><button class="primary" id="sellSave" type="button">Save list</button></div>
+  </form>
+</dialog>
+
 <!-- Generic ask / confirm dialog -->
 <dialog id="askDialog" aria-labelledby="askTitle">
   <form method="dialog" id="askForm" class="form-grid">
