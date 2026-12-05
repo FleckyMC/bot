@@ -102,23 +102,15 @@ function installPhysicsFixes(bot, log = () => {}, options = {}) {
   const installVelocityFix = () => {
     const client = bot._client;
     if (!client || !usesLpVelocity(bot)) return;
-    let lastHitLog = 0;
+    let loggedFirstHit = false;
     client.on('entity_velocity', (packet) => {
       if (!packet) return;
       const entity = bot.entities[packet.entityId];
       setVelocity(entity, packet.velocity);
-      if (bot.entity && packet.entityId === bot.entity.id && Date.now() - lastHitLog > 3000) {
-        lastHitLog = Date.now();
+      if (!loggedFirstHit && bot.entity && packet.entityId === bot.entity.id) {
+        loggedFirstHit = true;
         const v = packet.velocity || {};
-        const from = bot.entity.position.clone();
         log(`Knockback received: vx=${(+v.x).toFixed(3)} vy=${(+v.y).toFixed(3)} vz=${(+v.z).toFixed(3)} (blocks/tick)`, 'info');
-        // Evidence for "no proper knockback": how far did the bot really move afterwards?
-        const timer = setTimeout(() => {
-          if (!bot.entity) return;
-          const p = bot.entity.position;
-          log(`Knockback result: moved ${Math.hypot(p.x - from.x, p.z - from.z).toFixed(2)} blocks sideways, ${(p.y - from.y).toFixed(2)} vertically within 0.6 s`, 'info');
-        }, 600);
-        if (timer.unref) timer.unref();
       }
     });
     client.on('spawn_entity', (packet) => {

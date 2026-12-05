@@ -458,11 +458,7 @@ const actions = {
   set_area: (p) => manager.setArea(p && p.p1, p && p.p2),
   set_settings: (p) => manager.setSettings(p || {}),
   set_version: (p) => manager.setVersion(p && p.version),
-  start: (p, user) => {
-    // Only the bots the person ticked, and only their own. Without a list (old clients): all own bots that are online.
-    const names = Array.isArray(p && p.names) ? new Set(p.names.map(String)) : null;
-    return manager.start((w) => owned(w.name, user) && (names ? names.has(w.name) : true));
-  },
+  start: (p, user) => manager.start((w) => owned(w.name, user)),
   stop: () => manager.stop(),
   chat: async (p, user) => {
     if (p && p.target && p.target !== 'all') return manager.sendChat(p.target, p.text);

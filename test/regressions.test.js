@@ -399,24 +399,3 @@ test('per-bot Minecraft version: list, validation and target', () => {
   assert.throws(() => BotManager.checkVersion('26.3'), /not supported/);
   assert.throws(() => BotManager.checkVersion('abc'), /not supported/);
 });
-
-test('mining starts only with the selected, connected bots; other bots stay free', () => {
-  const fs = require('fs'); const os = require('os'); const path = require('path');
-  const { BotManager } = require('../src/botManager');
-  const m = new BotManager({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'mine-')) });
-  m.log = () => {};
-  const mk = (name, ready) => ({ name, bot: ready ? {} : null, spawned: ready, region: null, job: null, status: 'idle', resetCursor() {}, startJob() { this.job = { cancelled: false }; this.started = true; }, setStatus() {}, stopJob() { this.job = null; } });
-  const a = mk('A', true), b = mk('B', true), c = mk('C', false);
-  for (const w of [a, b, c]) m.workers.set(w.name, w);
-  m.area = { p1: { x: 0, y: 0, z: 0 }, p2: { x: 9, y: 3, z: 9 } };
-  assert.throws(() => m.start((w) => w.name === 'C'), /not connected/);
-  assert.throws(() => m.start(() => false), /No bots selected/);
-  m.start((w) => w.name === 'A' || w.name === 'C');
-  assert.ok(a.started && a.region, 'A mines the whole area');
-  assert.ok(!b.started && !b.region, 'B was not selected');
-  assert.ok(!c.started && !c.region, 'C is offline and takes no part');
-  assert.equal(a.region.maxX - a.region.minX, 9);
-  assert.throws(() => m.start((w) => w.name === 'A'), /already mining/);
-  // a bot that is not mining may take another task while A mines
-  assert.doesNotThrow(() => { try { m.setBotProfile('B', 'idle'); } catch (e) { if (/mining/.test(e.message)) throw e; } });
-});

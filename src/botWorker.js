@@ -131,8 +131,9 @@ class BotWorker {
     // Knockback/velocity comes from the Minecraft server; don't pin the entity in place.
     bot.physicsEnabled = true;
     // 1.21.9+: Knockback korrekt dekodieren (lpVec3) und Spieler-Kollision (Anstupsen) nachbilden.
-    // Warnings, errors and the knockback evidence ("Knockback received/result") reach the activity log.
-    installPhysicsFixes(bot, (msg, level) => { if (level === 'warn' || level === 'error' || /^Knockback/.test(msg)) m.log(this.name, msg, level); }, {
+    // Knockback/physics diagnostics are only useful when debugging, so they stay out of the activity
+    // log; real warnings and errors are still shown.
+    installPhysicsFixes(bot, (msg, level) => { if (level === 'warn' || level === 'error') m.log(this.name, msg, level); }, {
       enabled: () => this.m.settings.entityPush !== false,
     });
     bot.loadPlugin(pathfinder);
@@ -872,8 +873,6 @@ class BotWorker {
     const bot = this.bot;
     const s = this.m.settings;
     this.setStatus('mining', 'Starting...');
-    const r = this.region;
-    this.m.log(this.name, `Mining section ${r.minX} ${r.minY} ${r.minZ} to ${r.maxX} ${r.maxY} ${r.maxZ}`, 'info');
     let sinceCollect = 0;
 
     while (this.alive(token)) {
@@ -917,16 +916,6 @@ class BotWorker {
     this.pass = 0;
     this.skip = new Set();
     this.tries = new Map();
-    this.mineErrors = 0;
-  }
-
-  // Mining errors used to be swallowed silently; show the first ones (and then every 20th) so the
-  // person can see why a bot "does nothing" (unreachable block, anti-cheat, wrong tool, ...).
-  noteMineError(t, e) {
-    this.mineErrors = (this.mineErrors || 0) + 1;
-    if (this.mineErrors <= 3 || this.mineErrors % 20 === 0) {
-      this.m.log(this.name, `Could not mine ${t.x} ${t.y} ${t.z}: ${e && e.message ? e.message : e} (${this.mineErrors} so far)`, 'warn');
-    }
   }
 
   isMinable(block) {
@@ -1031,7 +1020,6 @@ class BotWorker {
       this.stats.mined++;
     } catch (e) {
       if (!this.alive(token)) return;
-      this.noteMineError(t, e);
       this.retryOrSkip(t);
     }
   }
