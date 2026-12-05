@@ -272,3 +272,6 @@ table.table td.num{text-align:right;white-space:nowrap}
 .combo-menu li.none{color:var(--faint);cursor:default}
 .combo-menu li.none:hover{background:none;color:var(--faint)}
 .combo-menu{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+
+.mine-bots{display:flex;flex-wrap:wrap;gap:6px 18px}
+.mine-bot.off{opacity:.5}

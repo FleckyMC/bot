@@ -237,13 +237,36 @@ function renderOverview(s) {
   if (s.bots.length > 6) box.append(el('p', 'hint', `+ ${s.bots.length - 6} more`));
 }
 
+// Bots the person has un-ticked in the mining list (everything else that is online mines).
+const mineOff = new Set();
+function renderMineBots(bots, ready) {
+  const readyNames = new Set(ready.map((b) => b.name));
+  const sig = JSON.stringify(bots.map((b) => [b.name, readyNames.has(b.name), mineOff.has(b.name), b.profile === 'mining' && b.hasRegion]));
+  if (!changed('mineBots', sig)) return;
+  const box = $('mineBots');
+  box.replaceChildren();
+  if (!bots.length) { box.append(el('p', 'hint', 'No bots yet.')); return; }
+  for (const b of bots) {
+    const on = readyNames.has(b.name);
+    const label = el('label', 'check mine-bot' + (on ? '' : ' off'));
+    const cb = el('input'); cb.type = 'checkbox'; cb.checked = on && !mineOff.has(b.name); cb.disabled = !on;
+    cb.onchange = () => { if (cb.checked) mineOff.delete(b.name); else mineOff.add(b.name); sigs.mineBots = null; if (state) renderMining(state); };
+    label.append(cb, el('span', '', botLabel(b) + (on ? '' : ' (offline)')));
+    box.append(label);
+  }
+}
+
 function renderMining(s) {
   if (!s.isAdmin) return;
   const run = $('runChip');
   run.textContent = s.mining ? 'running' : 'stopped';
   run.className = 'chip ' + (s.mining ? 'ok' : '');
-  $('runHint').textContent = !s.area ? 'Save an area first.' : !s.bots.length ? 'Connect bots first.' : '';
-  $('btnStartMining').disabled = s.mining || !s.bots.length || !s.area;
+  const ready = s.bots.filter((b) => b.pos);
+  const chosen = ready.filter((b) => !mineOff.has(b.name));
+  renderMineBots(s.bots, ready);
+  $('runHint').textContent = !s.area ? 'Save an area first.' : !s.bots.length ? 'Add a Minecraft account first.' : !ready.length ? 'Connect at least one bot first.' : !chosen.length ? 'Tick at least one bot.' : '';
+  $('btnStartMining').textContent = chosen.length ? `▶ Start mining (${chosen.length} bot${chosen.length === 1 ? '' : 's'})` : '▶ Start mining';
+  $('btnStartMining').disabled = s.mining || !chosen.length || !s.area;
   $('areaInfo').textContent = s.area ? `${(s.areaVolume || 0).toLocaleString('en-US')} blocks saved` : '';
 }
 
@@ -721,7 +744,11 @@ socket.on('disconnect', (reason) => {
 
 const rerender = () => { for (const k of ['bots', 'overviewBots']) sigs[k] = null; if (state) { renderBots(state); renderOverview(state); } };
 $('btnStop').onclick = () => act('stop', {}, 'All tasks stopped');
-$('btnStartMining').onclick = () => act('start', {}, 'Mining started');
+$('btnStartMining').onclick = () => {
+  const names = state ? state.bots.filter((b) => b.pos && !mineOff.has(b.name)).map((b) => b.name) : [];
+  if (!names.length) return toast('Tick at least one connected bot first.', true);
+  act('start', { names }, `Mining started with ${names.length} bot${names.length === 1 ? '' : 's'}`);
+};
 $('btnVersion').onclick = () => act('set_version', { version: $('mcVersion').value }, 'Minecraft version saved');
 for (const id of ['btnAddBot', 'btnAddBot2']) $(id).onclick = () => act('add_bot', {}, 'Starting Microsoft sign-in…');
 

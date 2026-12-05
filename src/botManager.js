@@ -543,8 +543,12 @@ class BotManager extends EventEmitter {
 
   start(filter = (w) => this.isShared(w)) {
     if (!this.area) throw new Error('Please save an area (Pos 1 / Pos 2) first');
-    const workers = [...this.workers.values()].filter((w) => filter(w));
-    if (!workers.length) throw new Error('No bots connected');
+    const chosen = [...this.workers.values()].filter((w) => filter(w));
+    if (chosen.some((w) => w.region && w.job && !w.job.cancelled)) throw new Error('A selected bot is already mining. Press Stop first.');
+    // Only bots that are inside the server take a part of the area; the others would hold their part back.
+    const workers = chosen.filter((w) => w.bot && w.spawned);
+    if (!workers.length) throw new Error(chosen.length ? 'The selected bots are not connected yet. Connect them first.' : 'No bots selected');
+    const skipped = chosen.length - workers.length;
     const area = planner.normalizeArea(this.area.p1, this.area.p2);
     const parts = planner.split(area, workers.length);
     this.mining = true;
@@ -555,7 +559,7 @@ class BotManager extends EventEmitter {
       if (w.bot && w.spawned) w.startJob();
       else w.setStatus(w.status, 'Starts after connecting');
     });
-    this.log('system', `Start: ${workers.length} bot(s) are mining ${planner.volume(area)} blocks`, 'info', { bots: workers.map((w) => w.name) });
+    this.log('system', `Start: ${workers.length} bot(s) are mining ${planner.volume(area)} blocks${skipped ? ` (${skipped} selected bot(s) skipped: not connected)` : ''}`, 'info', { bots: workers.map((w) => w.name) });
     this.touch();
   }
 
@@ -592,7 +596,7 @@ class BotManager extends EventEmitter {
   setBotProfile(name, profile, options = {}) {
     const w = this.workers.get(String(name || ''));
     if (!w) throw new Error('Unknown bot');
-    if (this.mining && this.isShared(w)) throw new Error('Please stop the shared mining first');
+    if (this.mining && w.region) throw new Error('This bot is mining. Stop its task first.');
     if (profile === 'idle') { w.stopProfile(); this.log(w.name, 'Task stopped', 'info'); return; }
     w.startProfile(profile, options);
     this.log(w.name, `Task profile started: ${profile}`, 'info');
