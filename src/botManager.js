@@ -344,11 +344,14 @@ class BotManager extends EventEmitter {
       if (w.bot) continue;
       w.target = { host, port, version };
       w.wantConnected = true;
+      // Remember where this bot belongs, so it joins again after a restart or crash of the dashboard.
+      this.botSettings[name] = { ...this.getBotSettings(name), rejoin: { host, port, version } };
       setTimeout(() => {
         if (this.workers.get(name) === w && w.wantConnected) w.connect();
       }, delay);
       delay += 1500;
     }
+    this.save();
     this.log('system', `Connecting ${selected.length} selected bot(s) to ${host}${port ? ':' + port : ''}${version ? ' (version ' + version + ')' : ''}`, 'info', { bots: selected });
     this.touch();
   }
@@ -362,14 +365,47 @@ class BotManager extends EventEmitter {
       const w = this.workers.get(name);
       if (!w) continue;
       w.wantConnected = false;
+      // A deliberate disconnect: do not bring this bot back after a restart.
+      if (this.botSettings[name] && this.botSettings[name].rejoin) { const { rejoin, ...rest } = this.botSettings[name]; this.botSettings[name] = rest; }
       w.disconnect();
       w.status = 'offline';
       w.detail = 'Disconnected. Select this bot to connect again.';
       disconnected++; done.push(name);
     }
     if (!disconnected) throw new Error('No selected bots were found.');
+    this.save();
     this.log('system', `Disconnected ${disconnected} selected bot(s)`, 'info', { bots: done });
     this.touch();
+  }
+
+  /**
+   * After a restart: every bot that was connected (and not disconnected on purpose) joins its server again,
+   * one after the other. `allow(name)` lets the caller skip bots whose owner is locked.
+   */
+  restoreConnections({ allow = () => true, startDelayMs = 5000, stepMs = 2500 } = {}) {
+    const todo = [];
+    for (const [name, w] of this.workers) {
+      const r = this.getBotSettings(name).rejoin;
+      if (!r || typeof r.host !== 'string' || !r.host || w.bot || w.wantConnected) continue;
+      let ok = true;
+      try { ok = allow(name) !== false; } catch { ok = false; }
+      if (ok) todo.push([name, w, r]);
+    }
+    let delay = startDelayMs;
+    for (const [name, w, r] of todo) {
+      w.target = { host: r.host, port: r.port, version: r.version || null };
+      w.wantConnected = true;
+      w.status = 'connecting';
+      w.detail = 'Reconnecting after a restart…';
+      const timer = setTimeout(() => { if (this.workers.get(name) === w && w.wantConnected && !w.bot) w.connect(); }, delay);
+      if (timer.unref) timer.unref();
+      delay += stepMs;
+    }
+    if (todo.length) {
+      this.log('system', `Restart: ${todo.length} bot(s) join their server again`, 'info', { bots: todo.map(([n]) => n) });
+      this.touch();
+    }
+    return todo.length;
   }
 
   removeBot(name) {

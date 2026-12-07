@@ -627,5 +627,10 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
 
 server.listen(PORT, HOST, () => {
   console.log(`Dashboard running on http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}  (Minecraft ${VERSION})`);
+  // Bots that were online before a restart or crash join their server again (not those of locked accounts).
+  try {
+    const ownerOf = (name) => auth.getUsers().find((u) => Array.isArray(u.botNames) && u.botNames.some((n) => String(n).toLowerCase() === String(name).toLowerCase()));
+    manager.restoreConnections({ allow: (name) => !lockReason(ownerOf(name)) });
+  } catch (e) { manager.log('system', `Could not restore connections: ${e.message}`, 'warn'); }
   if (founder.get().botAutostart && founder.get().botToken) discordBot.start().catch((e) => manager.log('system', `[Discord bot] ${e.message}`, 'error'));
 });

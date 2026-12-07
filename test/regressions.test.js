@@ -399,3 +399,35 @@ test('per-bot Minecraft version: list, validation and target', () => {
   assert.throws(() => BotManager.checkVersion('26.3'), /not supported/);
   assert.throws(() => BotManager.checkVersion('abc'), /not supported/);
 });
+
+test('bots join their server again after a restart, unless they were disconnected on purpose', () => {
+  const fs = require('fs'); const os = require('os'); const path = require('path');
+  const { BotManager } = require('../src/botManager');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rejoin-'));
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({
+    accountNames: { A: 'Alice', B: 'Bob', C: 'Carol' },
+    botSettings: { A: { rejoin: { host: 'example.net', port: 25565, version: '1.21.4' } }, B: {}, C: { rejoin: { host: 'other.net', port: 25565, version: null } } },
+  }));
+  const m = new BotManager({ dataDir: dir });
+  m.log = () => {};
+  const connected = [];
+  for (const w of m.workers.values()) w.connect = function () { connected.push(this.name); };
+  const n = m.restoreConnections({ allow: (name) => name !== 'C', startDelayMs: 1, stepMs: 1 });
+  assert.equal(n, 1, 'A only: B never connected, C is not allowed');
+  assert.deepEqual(m.workers.get('A').target, { host: 'example.net', port: 25565, version: '1.21.4' });
+  return new Promise((resolve) => setTimeout(() => {
+    assert.deepEqual(connected, ['A']);
+    // a deliberate disconnect removes the memory and it is saved
+    m.disconnectSelected(['A']);
+    assert.equal(m.getBotSettings('A').rejoin, undefined);
+    const again = new BotManager({ dataDir: dir });
+    assert.equal(again.getBotSettings('A').rejoin, undefined);
+    assert.ok(again.getBotSettings('C').rejoin, 'C was never disconnected on purpose');
+    // connecting remembers the target, including the chosen version
+    const m2 = new BotManager({ dataDir: dir }); m2.log = () => {};
+    for (const w of m2.workers.values()) w.connect = () => {};
+    m2.connectSelected({ host: 'play.example.org', names: ['B'], version: '1.21.8' });
+    assert.deepEqual(new BotManager({ dataDir: dir }).getBotSettings('B').rejoin, { host: 'play.example.org', port: 0, version: '1.21.8' });
+    resolve();
+  }, 60));
+});
