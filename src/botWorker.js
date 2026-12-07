@@ -115,7 +115,9 @@ class BotWorker {
         deviceType: 'Win32',
         profilesFolder: this.profileDir || path.join(m.dataDir, 'profiles', safe),
         onMsaCode: (data) => m.setMsa(this.name, data),
-        viewDistance: Math.min(16, Math.max(2, Number(process.env.VIEW_DISTANCE) || 8)),
+        // Every loaded chunk stays in RAM, per bot: 8 chunks = about 290 chunks each. 4 (81 chunks) is plenty
+        // for walking, mining and AFK. Raise it with VIEW_DISTANCE in .env only if the server has the RAM.
+        viewDistance: Math.min(16, Math.max(2, Number(process.env.VIEW_DISTANCE) || 4)),
         checkTimeoutInterval: 60000,
         // Diagnose protocol/server errors instead of silently hiding them.
         hideErrors: false,
