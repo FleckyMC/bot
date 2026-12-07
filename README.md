@@ -113,7 +113,3 @@ npm test
 ## Auto Sell
 
 Each bot has an **Auto Sell** button (Bots tab). While switched on, the bot sends `/sell`, shift-clicks everything that is not on its *never sell* list into the menu, presses the confirm button (last slot) up to three times and closes the menu again. It repeats this whenever the inventory holds something sellable. Items the server refuses twice are skipped for 10 minutes. Users can change it for their own bots; the list accepts the full id (`minecraft:totem_of_undying`), the short name (`golden_apple`) or a word that is part of the name (`sword`).
-
-## Memory
-
-Every bot keeps the chunks around it in RAM. The default view distance is **4** (set `VIEW_DISTANCE` in `.env`, 2–16, to change it); 8 needs roughly four times as much memory per bot. `ecosystem.config.js` tells pm2 to restart the dashboard cleanly at 2 GB instead of letting Linux kill it ("Out of memory: Killed process").
